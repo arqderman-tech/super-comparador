@@ -32,6 +32,14 @@ def _f(val, default=0.0):
         return default
 
 
+def _s(val):
+    """String seguro para pandas: NaN/None/vacío -> '' (evita el literal 'nan')."""
+    if val is None or (isinstance(val, float) and pd.isna(val)):
+        return ""
+    s = str(val).strip()
+    return "" if s.lower() == "nan" else s
+
+
 def import_latest_tyna(csv_path: Optional[str] = None) -> int:
     if not csv_path:
         csv_files = sorted(glob.glob(os.path.join(OUTPUT_DIR, "tyna_*.csv")))
@@ -121,7 +129,7 @@ def import_latest_tyna(csv_path: Optional[str] = None) -> int:
         pid = lg_item["id"]
         lg_name = lg_item["name"]
         lg_price = lg_item["price_promo"]
-        tyna_name = str(row.get("nombre") or "")
+        tyna_name = _s(row.get("nombre"))
         list_price = _f(row.get("precio_actual"))
         reg_price_csv = _f(row.get("precio_regular"), list_price)
 
@@ -142,7 +150,7 @@ def import_latest_tyna(csv_path: Optional[str] = None) -> int:
         has_promo_csv = int(_f(row.get("has_promo"), 0))
         promo_units = int(_f(row.get("promo_units"), 1)) or 1
         promo_price_csv = _f(row.get("promo_price"), 0)
-        promo_detail = str(row.get("promo_detail") or "")
+        promo_detail = _s(row.get("promo_detail"))
 
         if is_pack_adj:
             has_promo, promo_units_out, promo_price_out, promo_detail_out = 1, 1, None, pack_detail
@@ -243,7 +251,7 @@ def import_latest_tyna(csv_path: Optional[str] = None) -> int:
         has_p = int(_f(row.get("has_promo"), 0))
         p_units = int(_f(row.get("promo_units"), 1)) or 1
         p_price = _f(row.get("promo_price"), 0)
-        promo_detail = str(row.get("promo_detail") or "")
+        promo_detail = _s(row.get("promo_detail"))
 
         # Descuento directo sobre 1 unidad: el precio promo es el principal.
         # "Lleva N paga M" u otra promo: se conserva el precio de lista.
@@ -259,27 +267,26 @@ def import_latest_tyna(csv_path: Optional[str] = None) -> int:
         main_price = round(main_price, 2)
         reg_price = round(reg_price, 2)
 
-        uom_val = str(row.get("uom") or "").strip().upper()
-        pid = str(row.get("product_id") or "").strip()
+        uom_val = _s(row.get("uom")).upper()
+        pid = _s(row.get("product_id"))
         if not pid:
             pid = f"tyna_{clean_e}_{uom_val or 'X'}"
-        cat_raw = row.get("categoria")
-        cat_full = cat_raw if isinstance(cat_raw, str) else ""
+        cat_full = _s(row.get("categoria"))
         category = cat_full.split(",")[0].strip() if cat_full else "Tyna"
 
         product_inserts.append((
             pid,
             clean_e,
-            str(row.get("nombre") or ""),
+            _s(row.get("nombre")),
             category or "Tyna",
             None,  # category_id
-            str(row.get("marca") or ""),
+            _s(row.get("marca")),
             reg_price,
             main_price,
             is_promo,
             discount_pct,
-            str(row.get("image_url") or ""),
-            str(row.get("link") or ""),
+            _s(row.get("image_url")),
+            _s(row.get("link")),
             SUPERMARKET,
             p_units if is_promo else 1,
             promo_detail if is_promo else "",
