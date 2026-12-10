@@ -23,7 +23,7 @@ sys.path.insert(0, BASE_DIR)
 import server
 import db
 
-SUPERMARKETS = ['La Gallega', 'Coto', 'Carrefour', 'La Reina', 'Jumbo', 'La Anónima']
+SUPERMARKETS = ['La Gallega', 'Coto', 'Carrefour', 'La Reina', 'Jumbo', 'La Anónima', 'Tyna']
 EAN_SHARD_COUNT = 128
 MAX_STATIC_FILE_BYTES = 90 * 1024 * 1024
 
@@ -48,6 +48,7 @@ def get_super_slug(name):
     if "reina" in norm: return "lareina"
     if "jumbo" in norm: return "jumbo"
     if "anonima" in norm: return "laanonima"
+    if "tyna" in norm: return "tyna"
     return norm
 
 def run_export():
@@ -174,7 +175,7 @@ def run_export():
         ORDER BY ph.fecha ASC
     """)
     bulk_history = {}
-    sid_to_super = {0: "La Gallega", 1: "Coto", 2: "Carrefour", 3: "La Reina", 4: "Jumbo", 5: "La Anónima"}
+    sid_to_super = {0: "La Gallega", 1: "Coto", 2: "Carrefour", 3: "La Reina", 4: "Jumbo", 5: "La Anónima", 6: "Tyna"}
     for ean_val, sid, fecha, precio in c.fetchall():
         s_name = sid_to_super.get(sid, "La Gallega")
         f_str = str(fecha)

@@ -711,7 +711,7 @@
 
             <h2 class="text-lg font-bold text-slate-900">Comparador de Precios Multitienda</h2>
 
-            <p class="text-xs text-slate-500">Comparativa directa de precios reales entre La Gallega, COTO Digital, Carrefour, La Reina, Jumbo y La Anónima por producto y código EAN.</p>
+            <p class="text-xs text-slate-500">Comparativa directa de precios reales entre La Gallega, COTO Digital, Carrefour, La Reina, Jumbo, La Anónima y Tyna por producto y código EAN.</p>
 
           </div>
 
@@ -752,6 +752,12 @@
               <span class="w-2 h-2 rounded-full bg-emerald-600 mr-1"></span> Jumbo
 
           <span class="w-2 h-2 rounded-full bg-red-600 mr-1 ml-2"></span> La Anónima
+
+            </span>
+
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 ml-2">
+
+              <span class="w-2 h-2 rounded-full bg-amber-500 mr-1"></span> Tyna
 
             </span>
 
@@ -797,7 +803,11 @@
 
                   <option value="laanonima">Con precio en La Anónima</option>
 
+                  <option value="tyna">Con precio en Tyna</option>
+
                   <option value="all_five">Presentes en las 5 tiendas</option>
+
+                  <option value="all_six">Presentes en las 6 tiendas</option>
 
               <option value="coto">Con precio en COTO</option>
 
@@ -832,6 +842,8 @@
               <option value="diff_jumbo">Más barato en Jumbo primero</option>
 
                   <option value="diff_laanonima">Más barato en La Anónima primero</option>
+
+                  <option value="diff_tyna">Más barato en Tyna primero</option>
 
               <option value="diff_carrefour">Más barato en Carrefour primero</option>
 
@@ -895,6 +907,7 @@
             <option value="diff_desc">Mayor diferencial (% ahorro)</option>
             <option value="diff_jumbo">Más barato en Jumbo primero</option>
             <option value="diff_laanonima">Más barato en La Anónima primero</option>
+            <option value="diff_tyna">Más barato en Tyna primero</option>
             <option value="diff_carrefour">Más barato en Carrefour primero</option>
             <option value="diff_coto">Más barato en COTO primero</option>
             <option value="diff_reina">Más barato en La Reina primero</option>
@@ -1002,6 +1015,18 @@
 
                 </th>
 
+                <th class="py-3 px-3 text-right text-amber-700 sticky top-0 bg-amber-100/90 backdrop-blur-xs z-20 border-b border-amber-200">
+
+                  <div class="inline-flex items-center justify-end gap-1.5">
+
+                    <img src="./logos/tyna.svg" class="h-4 w-auto object-contain max-w-[20px]" alt="">
+
+                    <span>Tyna</span>
+
+                  </div>
+
+                </th>
+
                 <th class="py-3 px-3 text-center sticky top-0 bg-slate-100 text-slate-700 z-20 border-b border-slate-200">Mejor Opción & % Ahorro</th>
 
                 <th class="py-3 px-3 text-center sticky top-0 bg-slate-100 text-slate-700 z-20 border-b border-slate-200">Acción</th>
@@ -1080,7 +1105,7 @@
               <i class="fa-solid fa-barcode text-pink-400"></i> Escáner de Código de Barras
             </h2>
             <p class="text-xs sm:text-sm text-slate-300 max-w-xl">
-              Escaneá el código de barras de cualquier producto desde la góndola con la cámara de tu celular para ver al instante su comparativa multitienda (La Gallega, COTO, Carrefour, La Reina y Jumbo) y su gráfico histórico de 7 meses.
+              Escaneá el código de barras de cualquier producto desde la góndola con la cámara de tu celular para ver al instante su comparativa multitienda (La Gallega, COTO, Carrefour, La Reina, Jumbo, La Anónima y Tyna) y su gráfico histórico de 7 meses.
             </p>
           </div>
           <div class="flex items-center space-x-2 self-start sm:self-center">
@@ -1747,7 +1772,8 @@
       'carrefour': './logos/carrefour.svg',
       'lareina': './logos/lareina.svg',
       'jumbo': './logos/jumbo.png',
-      'laanonima': './logos/laanonima.svg'
+      'laanonima': './logos/laanonima.svg',
+      'tyna': './logos/tyna.svg'
     };
 
 
@@ -1767,6 +1793,8 @@
       if (s.includes('jumbo')) return SUPER_LOGOS['jumbo'];
 
       if (s.includes('anonima') || s.includes('anónima')) return SUPER_LOGOS['laanonima'];
+
+      if (s.includes('tyna')) return SUPER_LOGOS['tyna'];
 
       return SUPER_LOGOS['lagallega'];
 
@@ -1820,6 +1848,14 @@
 
         </span>`;
 
+      } else if (s.includes('tyna')) {
+
+        return `<span class="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs">
+
+          <img src="${logo}" class="w-3.5 h-3.5 object-contain" alt="Tyna"> Tyna
+
+        </span>`;
+
       }
 
       return `<span class="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded bg-brand-50 text-brand-700 border border-brand-200 shadow-2xs">
@@ -1846,6 +1882,7 @@
       if (n.includes('reina')) return 'lareina';
       if (n.includes('jumbo')) return 'jumbo';
       if (n.includes('anonima')) return 'laanonima';
+      if (n.includes('tyna')) return 'tyna';
       return n;
     }
     window.normSuper = normSuper;
@@ -2331,16 +2368,19 @@
               const hasReina = comps.some(c => c.supermarket === 'La Reina' && c.price > 0);
               const hasJumbo = comps.some(c => c.supermarket === 'Jumbo' && c.price > 0);
               const hasLaAnonima = comps.some(c => (c.supermarket === 'La Anónima' || c.supermarket === 'La Anonima') && c.price > 0);
+              const hasTyna = comps.some(c => c.supermarket === 'Tyna' && c.price > 0);
 
               if (competitor === 'coto') return hasCoto;
               if (competitor === 'carrefour') return hasCarrefour;
               if (competitor === 'reina') return hasReina;
               if (competitor === 'jumbo') return hasJumbo;
               if (competitor === 'laanonima' || competitor === 'anonima') return hasLaAnonima;
+              if (competitor === 'tyna') return hasTyna;
               if (competitor === 'both') return hasCoto && hasCarrefour;
               if (competitor === 'all_three') return hasCoto && hasCarrefour && hasReina;
               if (competitor === 'all_four') return hasCoto && hasCarrefour && hasReina && hasJumbo;
               if (competitor === 'all_five') return hasCoto && hasCarrefour && hasReina && hasJumbo && hasLaAnonima;
+              if (competitor === 'all_six') return hasCoto && hasCarrefour && hasReina && hasJumbo && hasLaAnonima && hasTyna;
               return true;
             });
           }
@@ -2382,6 +2422,14 @@
             items.sort((a, b) => {
               const cA = (a.competitors || []).find(c => c.supermarket === 'La Anónima' || c.supermarket === 'La Anonima');
               const cB = (b.competitors || []).find(c => c.supermarket === 'La Anónima' || c.supermarket === 'La Anonima');
+              const diffA = cA ? cA.difference_pct : 9999;
+              const diffB = cB ? cB.difference_pct : 9999;
+              return diffA - diffB;
+            });
+          } else if (sort === 'diff_tyna') {
+            items.sort((a, b) => {
+              const cA = (a.competitors || []).find(c => c.supermarket === 'Tyna');
+              const cB = (b.competitors || []).find(c => c.supermarket === 'Tyna');
               const diffA = cA ? cA.difference_pct : 9999;
               const diffB = cB ? cB.difference_pct : 9999;
               return diffA - diffB;
@@ -3059,7 +3107,9 @@
 
         { name: 'Jumbo', label: 'Jumbo Online', borderHover: 'hover:border-emerald-300' },
 
-          { name: 'La Anónima', label: 'La Anónima Online', borderHover: 'hover:border-red-300' }
+          { name: 'La Anónima', label: 'La Anónima Online', borderHover: 'hover:border-red-300' },
+
+          { name: 'Tyna', label: 'Tyna Online', borderHover: 'hover:border-amber-300' }
 
       ];
 
@@ -4213,7 +4263,7 @@
       const compWrapper = document.getElementById('comparator-table-wrapper');
       if (compWrapper) compWrapper.scrollTop = 0;
 
-      tbody.innerHTML = '<tr><td colspan="10" class="text-center py-8 text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Cargando comparativa de precios...</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="11" class="text-center py-8 text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Cargando comparativa de precios...</td></tr>';
 
 
 
@@ -4315,7 +4365,7 @@
 
         if (!items.length) {
 
-          tbody.innerHTML = '<tr><td colspan="10" class="text-center py-8 text-slate-400">No se encontraron productos comparados con los filtros seleccionados.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="11" class="text-center py-8 text-slate-400">No se encontraron productos comparados con los filtros seleccionados.</td></tr>';
 
           return;
 
@@ -4337,6 +4387,8 @@
 
           const laanonima = comps.find(c => c.supermarket === 'La Anónima' || c.supermarket === 'La Anonima');
 
+          const tyna = comps.find(c => c.supermarket === 'Tyna');
+
           const pLg = p.price_promo || 0;
 
           const pCoto = coto ? coto.price : 0;
@@ -4348,6 +4400,8 @@
           const pJumbo = jumbo ? jumbo.price : 0;
 
           const pLaAnonima = laanonima ? laanonima.price : 0;
+
+          const pTyna = tyna ? tyna.price : 0;
 
           const winner = p.cheaper_supermarket || 'Desconocido';
 
@@ -4368,6 +4422,8 @@
           const isJumboWinner = winner.includes('Jumbo');
 
           const isLaAnonimaWinner = winner.includes('La Anónima') || winner.includes('La Anonima');
+
+          const isTynaWinner = winner.includes('Tyna');
 
 
 
@@ -4510,6 +4566,30 @@
                 <span class="text-[10px] text-slate-500 font-medium mt-0.5">
 
                   Ahorras: <strong class="text-red-700 font-bold">${formatCurrency(diffAmount)}</strong>
+
+                </span>
+
+              </div>
+
+            `;
+
+          } else if (winner === 'Tyna') {
+
+            badgeHtml = `
+
+              <div class="inline-flex flex-col items-center">
+
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200 shadow-xs">
+
+                  <img src="./logos/tyna.svg" class="w-3.5 h-3.5 object-contain mr-1 inline" alt="">
+
+                  Tyna es ${diffPct.toFixed(1)}% más barato
+
+                </span>
+
+                <span class="text-[10px] text-slate-500 font-medium mt-0.5">
+
+                  Ahorras: <strong class="text-amber-700 font-bold">${formatCurrency(diffAmount)}</strong>
 
                 </span>
 
@@ -5401,6 +5481,64 @@
 
               </td>
 
+              <td data-label="Tyna" class="py-2.5 px-3 text-right ${isTynaWinner ? 'font-extrabold text-amber-700 bg-amber-100/60 ring-1 ring-amber-300 rounded' : 'font-bold text-slate-700'} whitespace-nowrap${pTyna > 0 ? '' : ' comp-cell-empty'}">
+
+                ${pTyna > 0 ? (
+
+                  tyna && tyna.has_promo ? `
+
+                    <div class="inline-flex items-center justify-end space-x-1 cursor-help group relative" title="${tyna.promo_detail || 'Oferta'}">
+
+                      <span>${formatCurrency(pTyna)}</span>
+
+                      <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 shadow-xs" title="${tyna.promo_detail || 'Oferta'}">
+
+                        <i class="fa-solid fa-tag mr-1 text-[8px] text-amber-600"></i>${tyna.promo_detail || 'Oferta'}
+
+                      </span>
+
+                      <div class="pointer-events-none absolute right-0 bottom-full mb-1.5 hidden group-hover:flex flex-col z-50 w-72 p-2.5 bg-slate-900 text-white text-[11px] rounded-lg shadow-xl text-left border border-slate-700 leading-tight">
+
+                        <div class="flex items-center text-amber-400 font-bold mb-1">
+
+                          <i class="fa-solid fa-tag mr-1.5 text-xs"></i>
+
+                          <span>Oferta en Tyna</span>
+
+                        </div>
+
+                        <div class="text-slate-200 font-medium mb-1.5 leading-snug">
+
+                          ${tyna.promo_detail || 'Descuento promocional'}
+
+                        </div>
+
+                        <div class="text-[10px] text-slate-400 pt-1 border-t border-slate-800 flex justify-between">
+
+                          <span>Precio regular de lista:</span>
+
+                          <strong class="text-slate-200 line-through">${formatCurrency(tyna.regular_price || pTyna)}</strong>
+
+                        </div>
+
+                        <div class="text-[10px] text-amber-400 flex justify-between mt-0.5">
+
+                          <span>Precio con descuento:</span>
+
+                          <strong>${formatCurrency(pTyna)}</strong>
+
+                        </div>
+
+                      </div>
+
+                    </div>
+
+                  ` : formatCurrency(pTyna)
+
+                ) : '<span class="text-slate-300 font-normal">-</span>'}
+
+              </td>
+
               <td data-label="Mejor opción" class="py-2.5 px-3 text-center">
 
                 ${badgeHtml}
@@ -5437,7 +5575,7 @@
 
         console.error('Error comparator table:', err);
 
-        tbody.innerHTML = '<tr><td colspan="10" class="text-center py-6 text-rose-500">Error al cargar datos del comparador.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="11" class="text-center py-6 text-rose-500">Error al cargar datos del comparador.</td></tr>';
 
       }
 
@@ -5616,7 +5754,8 @@
       'Carrefour': { border: '#2563eb', bg: 'rgba(37, 99, 235, 0.08)' },
       'La Reina': { border: '#ea580c', bg: 'rgba(234, 88, 12, 0.08)' },
       'Jumbo': { border: '#059669', bg: 'rgba(5, 150, 105, 0.08)' },
-      'La Anónima': { border: '#b91c1c', bg: 'rgba(185, 28, 28, 0.08)' }
+      'La Anónima': { border: '#b91c1c', bg: 'rgba(185, 28, 28, 0.08)' },
+      'Tyna': { border: '#b45309', bg: 'rgba(180, 83, 9, 0.08)' }
     };
 
     function renderModalHistoryHtml(superm, hist, stats) {

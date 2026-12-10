@@ -27,7 +27,7 @@ def main():
     start_total = time.time()
 
     # 1. Scrapear precios de La Gallega
-    log.info("[1/8] Scrapeando precios actualizados de La Gallega...")
+    log.info("[1/9] Scrapeando precios actualizados de La Gallega...")
     try:
         import scraper
         scraper.main()
@@ -36,7 +36,7 @@ def main():
         log.error(f"[ERROR] Error al scrapear La Gallega: {e}", exc_info=True)
 
     # 2. Actualizar histórico desde GitHub (GALLEBOT)
-    log.info("[2/8] Descargando y sincronizando histórico de precios desde GitHub...")
+    log.info("[2/9] Descargando y sincronizando histórico de precios desde GitHub...")
     try:
         import update_history
         update_history.main(skip_download=False)
@@ -45,7 +45,7 @@ def main():
         log.error(f"[ERROR] Error al sincronizar histórico: {e}", exc_info=True)
 
     # 3. Scrapear precios frescos de COTO Digital
-    log.info("[3/8] Scrapeando precios actualizados de COTO Digital...")
+    log.info("[3/9] Scrapeando precios actualizados de COTO Digital...")
     try:
         import scraper_coto
         scraper_coto.main()
@@ -54,7 +54,7 @@ def main():
         log.error(f"[ERROR] Error al scrapear COTO: {e}", exc_info=True)
 
     # 4. Scrapear e importar precios de Carrefour
-    log.info("[4/8] Scrapeando precios actualizados de Carrefour...")
+    log.info("[4/9] Scrapeando precios actualizados de Carrefour...")
     try:
         import carrefour_scraper
         carrefour_scraper.main()
@@ -63,7 +63,7 @@ def main():
         log.error(f"[ERROR] Error al scrapear Carrefour: {e}", exc_info=True)
 
     # 5. Scrapear precios de La Reina
-    log.info("[5/8] Scrapeando precios actualizados de La Reina...")
+    log.info("[5/9] Scrapeando precios actualizados de La Reina...")
     try:
         import asyncio
         import scraper_reina
@@ -73,7 +73,7 @@ def main():
         log.error(f"[ERROR] Error al scrapear La Reina: {e}", exc_info=True)
 
     # 6. Scrapear precios de Jumbo
-    log.info("[6/8] Scrapeando precios actualizados de Jumbo...")
+    log.info("[6/9] Scrapeando precios actualizados de Jumbo...")
     try:
         import scraper_jumbo
         scraper_jumbo.main()
@@ -82,7 +82,7 @@ def main():
         log.error(f"[ERROR] Error al scrapear Jumbo: {e}", exc_info=True)
 
     # 7. Scrapear precios de La Anónima
-    log.info("[7/8] Scrapeando precios actualizados de La Anónima...")
+    log.info("[7/9] Scrapeando precios actualizados de La Anónima...")
     try:
         import scraper_laanonima
         scraper_laanonima.main()
@@ -90,8 +90,17 @@ def main():
     except Exception as e:
         log.error(f"[ERROR] Error al scrapear La Anónima: {e}", exc_info=True)
 
-    # 8. Exportar catálogo actualizado a CSV y JSON
-    log.info("[8/8] Exportando catálogo completo a JSON y CSV...")
+    # 8. Scrapear e importar precios de Tyna
+    log.info("[8/9] Scrapeando precios actualizados de Tyna...")
+    try:
+        import tyna_scraper
+        tyna_scraper.main()
+        log.info("[OK] Precios de Tyna actualizados y comparados.")
+    except Exception as e:
+        log.error(f"[ERROR] Error al scrapear Tyna: {e}", exc_info=True)
+
+    # 9. Exportar catálogo actualizado a CSV y JSON
+    log.info("[9/9] Exportando catálogo completo a JSON y CSV...")
     try:
         from db import get_connection
         conn = get_connection()

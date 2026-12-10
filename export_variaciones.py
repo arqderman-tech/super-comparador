@@ -27,7 +27,7 @@ OUT_JSON = os.path.join(DATA_DIR, "variaciones.json")
 OUT_HTML = os.path.join(STATIC_DIR, "variaciones.html")
 
 SID_TO_SUPER = {0: "La Gallega", 1: "Coto", 2: "Carrefour",
-                3: "La Reina", 4: "Jumbo", 5: "La Anónima"}
+                3: "La Reina", 4: "Jumbo", 5: "La Anónima", 6: "Tyna"}
 
 # (clave, dias hacia atras). "hoy" se maneja aparte (ultimas 2 fechas).
 PERIODOS = [("mes", 30), ("tres_meses", 90), ("seis_meses", 180),

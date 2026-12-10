@@ -6,14 +6,15 @@ from typing import List, Dict, Any, Optional
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "database.db")
 
-# Códigos de supermercado (0=La Gallega, 1=Coto, 2=Carrefour, 3=La Reina)
+# Códigos de supermercado (0=La Gallega, 1=Coto, 2=Carrefour, 3=La Reina, 4=Jumbo, 5=La Anónima, 6=Tyna)
 SUPERMARKET_CODES = {
     'La Gallega': 0,
     'Coto': 1,
     'Carrefour': 2,
     'La Reina': 3,
     'Jumbo': 4,
-    'La Anónima': 5
+    'La Anónima': 5,
+    'Tyna': 6
 }
 
 SUPERMARKET_NAMES = {v: k for k, v in SUPERMARKET_CODES.items()}
@@ -321,7 +322,7 @@ def get_supermarket_updates(conn=None) -> Dict[str, Any]:
     c.execute("SELECT supermarket_id, MAX(fecha) FROM price_history GROUP BY supermarket_id")
     hist_updates = {row[0]: row[1] for row in c.fetchall()}
 
-    supermarkets = ['La Gallega', 'Coto', 'Carrefour', 'La Reina', 'Jumbo', 'La Anónima']
+    supermarkets = ['La Gallega', 'Coto', 'Carrefour', 'La Reina', 'Jumbo', 'La Anónima', 'Tyna']
     updates = {}
     for sm in supermarkets:
         candidates = []
@@ -379,7 +380,8 @@ def get_stats() -> Dict[str, Any]:
         'Coto': p_counts.get('Coto') or comp_stats.get('Coto', 0),
         'La Reina': p_counts.get('La Reina') or comp_stats.get('La Reina', 0),
         'Jumbo': p_counts.get('Jumbo') or comp_stats.get('Jumbo', 0),
-        'La Anónima': p_counts.get('La Anónima') or comp_stats.get('La Anónima', 0)
+        'La Anónima': p_counts.get('La Anónima') or comp_stats.get('La Anónima', 0),
+        'Tyna': p_counts.get('Tyna') or comp_stats.get('Tyna', 0)
     }
 
     supermarket_updates = get_supermarket_updates(conn)
@@ -416,6 +418,8 @@ def search_products(query: str = "", category: str = "", promo_only: bool = Fals
         norm_super = "Jumbo"
     elif supermarket and supermarket.lower() in ("la anonima", "laanonima", "anonima", "la anónima"):
         norm_super = "La Anónima"
+    elif supermarket and supermarket.lower() in ("tyna", "tienda tyna"):
+        norm_super = "Tyna"
 
     clean_q = query.strip()
     words = [w for w in re.split(r'\s+', clean_q) if len(w) > 1] if clean_q else []
@@ -566,6 +570,8 @@ def search_products(query: str = "", category: str = "", promo_only: bool = Fals
                         item['url'] = f"https://www.jumbo.com.ar/{e}?_q={e}&map=ft" if e else "https://www.jumbo.com.ar/"
                     elif norm_super == 'La Anónima':
                         item['url'] = f"https://www.laanonima.com.ar/buscar/{e}" if e else "https://www.laanonima.com.ar/"
+                    elif norm_super == 'Tyna':
+                        item['url'] = "https://www.tyna.com.ar/"
 
     else:
         # Fallback query for competitor table when products table not yet populated
@@ -698,6 +704,8 @@ def search_products(query: str = "", category: str = "", promo_only: bool = Fals
                     store_url = f"https://www.jumbo.com.ar/{ean_val}?_q={ean_val}&map=ft" if ean_val else "https://www.jumbo.com.ar/"
                 elif norm_super == 'La Anónima':
                     store_url = f"https://www.laanonima.com.ar/buscar/{ean_val}" if ean_val else "https://www.laanonima.com.ar/"
+                elif norm_super == 'Tyna':
+                    store_url = "https://www.tyna.com.ar/"
                 else:
                     store_url = item.get('lg_url') or ""
 
@@ -742,6 +750,8 @@ def get_top_deals(limit: int = 12, supermarket: str = "La Gallega") -> List[Dict
         norm_super = "Jumbo"
     elif supermarket and supermarket.lower() in ("la anonima", "laanonima", "anonima", "la anónima"):
         norm_super = "La Anónima"
+    elif supermarket and supermarket.lower() in ("tyna", "tienda tyna"):
+        norm_super = "Tyna"
 
     c.execute("SELECT COUNT(*) FROM products WHERE supermarket = ?", (norm_super,))
     has_native = (c.fetchone()[0] > 0)
@@ -803,7 +813,7 @@ def compare_basket(product_ids: List[str]) -> Dict[str, Any]:
         return {'supermarkets': [], 'total_items': 0, 'items': [], 'comparison': []}
 
     eans = [i['ean'] for i in basket_items if i.get('ean')]
-    all_supers = ['La Gallega', 'Carrefour', 'Coto', 'La Reina', 'Jumbo', 'La Anónima']
+    all_supers = ['La Gallega', 'Carrefour', 'Coto', 'La Reina', 'Jumbo', 'La Anónima', 'Tyna']
 
     # Cross-supermarket price mapping via EAN
     ean_price_map = {}
@@ -867,7 +877,7 @@ def compare_basket(product_ids: List[str]) -> Dict[str, Any]:
         'is_complete': (store_counts['La Gallega'] == total_items)
     })
 
-    for s in ['Carrefour', 'Coto', 'La Reina', 'Jumbo', 'La Anónima']:
+    for s in ['Carrefour', 'Coto', 'La Reina', 'Jumbo', 'La Anónima', 'Tyna']:
         count = store_counts[s]
         total = round(store_totals[s], 2)
         lg_matched = store_matched_lg[s]
@@ -922,6 +932,8 @@ def get_product_history(ean: str, supermarket: str = None) -> Dict[str, Any]:
             norm_super = 'Jumbo'
         elif 'anonima' in s_low or 'anónima' in s_low:
             norm_super = 'La Anónima'
+        elif 'tyna' in s_low:
+            norm_super = 'Tyna'
 
     supermarket_id = SUPERMARKET_CODES.get(norm_super, 0)
 

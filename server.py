@@ -71,6 +71,12 @@ def api_categories(supermarket: str = "La Gallega"):
         norm_super = "Carrefour"
     elif supermarket and isinstance(supermarket, str) and supermarket.lower() in ("la reina", "lareina", "reina"):
         norm_super = "La Reina"
+    elif supermarket and isinstance(supermarket, str) and supermarket.lower() in ("jumbo", "jumbo argentina", "jumbo online"):
+        norm_super = "Jumbo"
+    elif supermarket and isinstance(supermarket, str) and supermarket.lower() in ("la anonima", "laanonima", "anonima", "la anónima"):
+        norm_super = "La Anónima"
+    elif supermarket and isinstance(supermarket, str) and supermarket.lower() in ("tyna", "tienda tyna"):
+        norm_super = "Tyna"
 
     c.execute("SELECT COUNT(*) FROM products WHERE supermarket = ?", (norm_super,))
     has_native = (c.fetchone()[0] > 0)
@@ -509,12 +515,41 @@ def api_laanonima_scraper_start(quick: bool = False):
     thread.start()
     return {"status": "started", "message": "Extracción y sincronización de precios de La Anonima iniciada en segundo plano."}
 
+# Tyna Scraper endpoints
+@app.get("/api/scraper/tyna/status")
+def api_tyna_scraper_status():
+    return {"status": "ready", "message": "Scraper de Tyna disponible"}
+
+@app.post("/api/scraper/tyna/start")
+def api_tyna_scraper_start():
+    """Inicia el scraping y sincronización de Tyna"""
+    def background_task():
+        try:
+            import tyna_scraper
+            tyna_scraper.main()
+        except Exception as e:
+            print(f"Error en scraping Tyna: {e}")
+
+    thread = threading.Thread(target=background_task, daemon=True)
+    thread.start()
+    return {"status": "started", "message": "Extracción y sincronización de precios de Tyna iniciada en segundo plano."}
+
+@app.post("/api/scraper/tyna/import")
+def api_tyna_import():
+    """Sincroniza el último archivo CSV de Tyna existente con la base de datos"""
+    try:
+        from import_tyna import import_latest_tyna
+        count = import_latest_tyna()
+        return {"status": "success", "imported": count, "message": f"{count} productos de Tyna sincronizados."}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 @app.get("/api/comparator/products")
 def api_comparator_products(
     q: str = Query("", description="Búsqueda por texto o EAN"),
     category: str = Query("", description="Filtrar por categoría"),
-    sort: str = Query("diff_desc", description="diff_desc, diff_coto, diff_carrefour, diff_reina, diff_jumbo, diff_gallega, discount, price_asc, price_desc, name"),
-    competitor: str = Query("all", description="all, coto, carrefour, reina, jumbo, laanonima, both, all_three, all_four, all_five"),
+    sort: str = Query("diff_desc", description="diff_desc, diff_coto, diff_carrefour, diff_reina, diff_jumbo, diff_laanonima, diff_tyna, diff_gallega, discount, price_asc, price_desc, name"),
+    competitor: str = Query("all", description="all, coto, carrefour, reina, jumbo, laanonima, tyna, both, all_three, all_four, all_five, all_six"),
     page: int = Query(1, ge=1),
     limit: int = Query(250, ge=1, le=5000)
 ):
@@ -558,12 +593,16 @@ def api_comparator_products(
         where_clauses.append("coto_cp.price IS NOT NULL AND carr_cp.price IS NOT NULL AND reina_cp.price IS NOT NULL")
     elif competitor in ("laanonima", "anonima"):
         where_clauses.append("la_cp.price IS NOT NULL")
+    elif competitor in ("tyna", "tienda tyna"):
+        where_clauses.append("tyna_cp.price IS NOT NULL")
     elif competitor == "all_four":
         where_clauses.append("coto_cp.price IS NOT NULL AND carr_cp.price IS NOT NULL AND reina_cp.price IS NOT NULL AND jumbo_cp.price IS NOT NULL")
     elif competitor == "all_five":
         where_clauses.append("coto_cp.price IS NOT NULL AND carr_cp.price IS NOT NULL AND reina_cp.price IS NOT NULL AND jumbo_cp.price IS NOT NULL AND la_cp.price IS NOT NULL")
+    elif competitor == "all_six":
+        where_clauses.append("coto_cp.price IS NOT NULL AND carr_cp.price IS NOT NULL AND reina_cp.price IS NOT NULL AND jumbo_cp.price IS NOT NULL AND la_cp.price IS NOT NULL AND tyna_cp.price IS NOT NULL")
     else:  # all
-        where_clauses.append("(coto_cp.price IS NOT NULL OR carr_cp.price IS NOT NULL OR reina_cp.price IS NOT NULL OR jumbo_cp.price IS NOT NULL OR la_cp.price IS NOT NULL)")
+        where_clauses.append("(coto_cp.price IS NOT NULL OR carr_cp.price IS NOT NULL OR reina_cp.price IS NOT NULL OR jumbo_cp.price IS NOT NULL OR la_cp.price IS NOT NULL OR tyna_cp.price IS NOT NULL)")
 
     where_sql = " AND ".join(where_clauses)
 
@@ -578,8 +617,10 @@ def api_comparator_products(
         order_sql = "COALESCE(jumbo_cp.difference_pct, 9999) ASC, p.price_promo ASC"
     elif sort in ("diff_laanonima", "diff_anonima"):
         order_sql = "COALESCE(la_cp.difference_pct, 9999) ASC, p.price_promo ASC"
+    elif sort == "diff_tyna":
+        order_sql = "COALESCE(tyna_cp.difference_pct, 9999) ASC, p.price_promo ASC"
     elif sort == "diff_gallega":
-        order_sql = "MAX(COALESCE(coto_cp.difference_pct, -9999), COALESCE(carr_cp.difference_pct, -9999), COALESCE(reina_cp.difference_pct, -9999), COALESCE(jumbo_cp.difference_pct, -9999), COALESCE(la_cp.difference_pct, -9999)) DESC, p.price_promo ASC"
+        order_sql = "MAX(COALESCE(coto_cp.difference_pct, -9999), COALESCE(carr_cp.difference_pct, -9999), COALESCE(reina_cp.difference_pct, -9999), COALESCE(jumbo_cp.difference_pct, -9999), COALESCE(la_cp.difference_pct, -9999), COALESCE(tyna_cp.difference_pct, -9999)) DESC, p.price_promo ASC"
     elif sort == "price_asc":
         order_sql = "p.price_promo ASC"
     elif sort == "price_desc":
@@ -589,7 +630,7 @@ def api_comparator_products(
     elif sort == "name":
         order_sql = "p.name ASC"
     else:  # diff_desc
-        order_sql = "MAX(COALESCE(ABS(coto_cp.difference_pct), 0), COALESCE(ABS(carr_cp.difference_pct), 0), COALESCE(ABS(reina_cp.difference_pct), 0), COALESCE(ABS(jumbo_cp.difference_pct), 0), COALESCE(ABS(la_cp.difference_pct), 0)) DESC, p.price_promo ASC"
+        order_sql = "MAX(COALESCE(ABS(coto_cp.difference_pct), 0), COALESCE(ABS(carr_cp.difference_pct), 0), COALESCE(ABS(reina_cp.difference_pct), 0), COALESCE(ABS(jumbo_cp.difference_pct), 0), COALESCE(ABS(la_cp.difference_pct), 0), COALESCE(ABS(tyna_cp.difference_pct), 0)) DESC, p.price_promo ASC"
 
     # Obtener total
     count_query = f"""
@@ -600,6 +641,7 @@ def api_comparator_products(
     LEFT JOIN competitor_prices reina_cp ON p.id = reina_cp.product_id AND reina_cp.supermarket = 'La Reina'
     LEFT JOIN competitor_prices jumbo_cp ON p.id = jumbo_cp.product_id AND jumbo_cp.supermarket = 'Jumbo'
     LEFT JOIN competitor_prices la_cp ON p.id = la_cp.product_id AND la_cp.supermarket = 'La Anónima'
+    LEFT JOIN competitor_prices tyna_cp ON p.id = tyna_cp.product_id AND tyna_cp.supermarket = 'Tyna'
     WHERE {where_sql}
     """
     c.execute(count_query, params)
@@ -630,13 +672,18 @@ def api_comparator_products(
            la_cp.price as la_price, la_cp.difference_pct as la_diff_pct,
            la_cp.regular_price as la_regular_price, la_cp.promo_price as la_promo_price,
            la_cp.has_promo as la_has_promo, la_cp.promo_units as la_promo_units,
-           la_cp.promo_detail as la_promo_detail
+           la_cp.promo_detail as la_promo_detail,
+           tyna_cp.price as tyna_price, tyna_cp.difference_pct as tyna_diff_pct,
+           tyna_cp.regular_price as tyna_regular_price, tyna_cp.promo_price as tyna_promo_price,
+           tyna_cp.has_promo as tyna_has_promo, tyna_cp.promo_units as tyna_promo_units,
+           tyna_cp.promo_detail as tyna_promo_detail
     FROM products p
     LEFT JOIN competitor_prices coto_cp ON p.id = coto_cp.product_id AND coto_cp.supermarket = 'Coto'
     LEFT JOIN competitor_prices carr_cp ON p.id = carr_cp.product_id AND carr_cp.supermarket = 'Carrefour'
     LEFT JOIN competitor_prices reina_cp ON p.id = reina_cp.product_id AND reina_cp.supermarket = 'La Reina'
     LEFT JOIN competitor_prices jumbo_cp ON p.id = jumbo_cp.product_id AND jumbo_cp.supermarket = 'Jumbo'
     LEFT JOIN competitor_prices la_cp ON p.id = la_cp.product_id AND la_cp.supermarket = 'La Anónima'
+    LEFT JOIN competitor_prices tyna_cp ON p.id = tyna_cp.product_id AND tyna_cp.supermarket = 'Tyna'
     WHERE {where_sql}
     ORDER BY {order_sql}
     LIMIT ? OFFSET ?
@@ -715,6 +762,7 @@ def api_comparator_products(
             available_prices.append(('Jumbo', jumbo_price))
 
         la_price = item.get('la_price')
+        tyna_price = item.get('tyna_price')
         if la_price and la_price > 0:
             competitors.append({
                 'supermarket': 'La Anónima',
@@ -727,6 +775,19 @@ def api_comparator_products(
                 'promo_detail': item.get('la_promo_detail') or ''
             })
             available_prices.append(('La Anónima', la_price))
+
+        if tyna_price and tyna_price > 0:
+            competitors.append({
+                'supermarket': 'Tyna',
+                'price': tyna_price,
+                'difference_pct': item['tyna_diff_pct'],
+                'regular_price': item.get('tyna_regular_price') or tyna_price,
+                'promo_price': item.get('tyna_promo_price'),
+                'has_promo': bool(item.get('tyna_has_promo')),
+                'promo_units': item.get('tyna_promo_units') or 1,
+                'promo_detail': item.get('tyna_promo_detail') or ''
+            })
+            available_prices.append(('Tyna', tyna_price))
 
         item['competitors'] = competitors
 
@@ -793,6 +854,13 @@ def api_comparator_products(
         if 'la_has_promo' in item: del item['la_has_promo']
         if 'la_promo_units' in item: del item['la_promo_units']
         if 'la_promo_detail' in item: del item['la_promo_detail']
+        if 'tyna_price' in item: del item['tyna_price']
+        if 'tyna_diff_pct' in item: del item['tyna_diff_pct']
+        if 'tyna_regular_price' in item: del item['tyna_regular_price']
+        if 'tyna_promo_price' in item: del item['tyna_promo_price']
+        if 'tyna_has_promo' in item: del item['tyna_has_promo']
+        if 'tyna_promo_units' in item: del item['tyna_promo_units']
+        if 'tyna_promo_detail' in item: del item['tyna_promo_detail']
         items.append(item)
 
     conn.close()

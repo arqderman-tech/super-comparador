@@ -11,7 +11,9 @@ promos_carrefour.json
 
 # Salidas de scrapers y datos temporales pesados en la raíz
 /output_carrefour/
+/output_tyna/
 /data/
+catalogo_tyna.html
 
 # Base de datos completa / backups locales pesados
 database.db

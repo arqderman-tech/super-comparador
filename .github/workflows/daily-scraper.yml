@@ -191,6 +191,7 @@ jobs:
           python scraper_coto.py || echo "Aviso COTO"
           python scraper_jumbo.py || echo "Aviso Jumbo"
           python scraper_reina.py || echo "Aviso La Reina"
+          python tyna_scraper.py || echo "Aviso Tyna"
 
       - name: ­ƒîÉ Generar datos est├íticos para GitHub Pages
         run: |
