@@ -94,7 +94,8 @@ def run_export():
     c = conn.cursor()
     c.execute("""
         SELECT id, ean, name, category, category_id, brand, price_regular, 
-               price_promo, is_promo, discount_pct, image_url, url, supermarket
+               price_promo, is_promo, discount_pct, image_url, url, supermarket,
+               is_available, uom
         FROM products
     """)
     rows = c.fetchall()
@@ -140,6 +141,16 @@ def run_export():
     print("8. Exportando fichas de producto por fragmentos EAN (comparativa multitienda e historial)...")
     c.execute("SELECT DISTINCT product_id FROM competitor_prices")
     target_ids = set(r[0] for r in c.fetchall())
+
+    # Catálogo nativo de Tyna: incluir sus productos disponibles para que la
+    # ficha de detalle funcione también en modo estático (GitHub Pages).
+    c.execute("""
+        SELECT id FROM products
+        WHERE supermarket = 'Tyna' AND (is_available = 1 OR is_available IS NULL)
+    """)
+    tyna_ids = set(r[0] for r in c.fetchall())
+    target_ids.update(tyna_ids)
+    print(f"   -> {len(tyna_ids):,} productos nativos de Tyna agregados al índice de fichas")
     for s_deals in deals_by_super.values():
         for d in s_deals:
             if isinstance(d, dict) and 'id' in d:
@@ -251,7 +262,11 @@ def run_export():
             detail['histories'] = histories
 
             clean_ean = str(ean_val).strip() if ean_val else ''
-            if clean_ean:
+            if superm == 'Tyna':
+                # Los productos nativos de Tyna se indexan por id para no
+                # colisionar con la ficha La Gallega del mismo EAN.
+                ean_dict[str(pid)] = detail
+            elif clean_ean:
                 if clean_ean in ean_dict and ean_dict[clean_ean].get('supermarket') == 'La Gallega' and superm != 'La Gallega':
                     pass
                 else:
@@ -260,6 +275,14 @@ def run_export():
                 ean_dict[str(pid)] = detail
         except Exception as e:
             pass
+
+    # Alias por EAN para productos Tyna cuyo código no existe en La Gallega:
+    # permite que el escáner de códigos de barra los encuentre en modo estático.
+    for key, detail in list(ean_dict.items()):
+        if detail.get('supermarket') == 'Tyna':
+            ean_val = str(detail.get('ean') or '').strip()
+            if ean_val and ean_val not in ean_dict:
+                ean_dict[ean_val] = detail
 
     # Store details in balanced, independently loadable files for GitHub Pages.
     shard_dir = os.path.join(DATA_DIR, "products_by_ean")

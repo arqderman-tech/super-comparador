@@ -164,6 +164,11 @@ def producto_a_fila(p):
     uom = str(p.get("sap_uom_code") or "").strip().upper()
     nombre = p.get("nombre") or p.get("name") or p.get("titulo") or ""
     slug = p.get("slug") or ""
+
+    # categoryNames suele venir vacío; el grupo SAP es la categoría real.
+    categoria = ", ".join(p.get("categoryNames") or [])
+    if not categoria:
+        categoria = _attr(p, "sap_items_group_name")
     link = f"https://www.tyna.com.ar/producto/{slug}" if slug else ""
 
     imagenes = (p.get("media") or {}).get("imagenes") or []
@@ -180,7 +185,7 @@ def producto_a_fila(p):
         "ean": clean_barcode(p),
         "nombre": nombre,
         "marca": p.get("marca") or p.get("brand") or "",
-        "categoria": ", ".join(p.get("categoryNames") or []),
+        "categoria": categoria,
         "uom": uom,
         "item_default": 1 if p.get("item_default") else 0,
         "precio_actual": list_price,

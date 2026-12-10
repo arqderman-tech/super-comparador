@@ -63,7 +63,6 @@ def init_db():
     c.execute("CREATE INDEX IF NOT EXISTS idx_products_promo ON products(is_promo);")
     c.execute("CREATE INDEX IF NOT EXISTS idx_products_price ON products(price_promo);")
     c.execute("CREATE INDEX IF NOT EXISTS idx_products_disc ON products(discount_pct);")
-    c.execute("CREATE INDEX IF NOT EXISTS idx_products_available ON products(is_available);")
 
     # Competitor benchmark prices
     c.execute("""
@@ -110,7 +109,8 @@ def init_db():
     prod_cols = [
         ("pack_units", "INTEGER DEFAULT 1"),
         ("pack_detail", "TEXT"),
-        ("is_available", "INTEGER DEFAULT 1")
+        ("is_available", "INTEGER DEFAULT 1"),
+        ("uom", "TEXT DEFAULT ''")
     ]
     for col_name, col_type in prod_cols:
         if col_name not in existing_cols:
@@ -118,6 +118,10 @@ def init_db():
                 c.execute(f"ALTER TABLE products ADD COLUMN {col_name} {col_type};")
             except Exception:
                 pass
+
+    # Este índice requiere is_available, que puede haber sido agregada por la
+    # migración de arriba en bases antiguas: se crea recién ahora.
+    c.execute("CREATE INDEX IF NOT EXISTS idx_products_available ON products(is_available);")
 
     # Scrape run log
     c.execute("""
@@ -403,7 +407,8 @@ def get_stats() -> Dict[str, Any]:
 
 def search_products(query: str = "", category: str = "", promo_only: bool = False,
                     sort_by: str = "relevance", min_price: float = 0, max_price: float = 0,
-                    limit: int = 40, offset: int = 0, supermarket: str = "La Gallega") -> Dict[str, Any]:
+                    limit: int = 40, offset: int = 0, supermarket: str = "La Gallega",
+                    uom: str = "") -> Dict[str, Any]:
     conn = get_connection()
     c = conn.cursor()
 
@@ -447,6 +452,14 @@ def search_products(query: str = "", category: str = "", promo_only: bool = Fals
             where_clauses.append("price_promo <= ?")
             params.append(max_price)
 
+        # Filtro por modalidad de venta (solo aplica al catálogo nativo de Tyna:
+        # 'unit' = unidad, 'bulk' = bulto/display/zuncho)
+        uom_mode = (uom or "").strip().lower()
+        if norm_super == 'Tyna' and uom_mode in ("unit", "unidad"):
+            where_clauses.append("(uom = 'UNIDAD' OR uom IS NULL OR uom = '')")
+        elif norm_super == 'Tyna' and uom_mode in ("bulk", "bulto"):
+            where_clauses.append("(uom IS NOT NULL AND uom != '' AND uom != 'UNIDAD')")
+
         if clean_q:
             # Normalizar query para ignorar acentos
             norm_q = normalize_text(clean_q)
@@ -482,7 +495,7 @@ def search_products(query: str = "", category: str = "", promo_only: bool = Fals
         fetch_sql = f"""
         SELECT id, ean, name, category, brand, price_regular, price_promo, 
                is_promo, discount_pct, image_url, url, supermarket, updated_at,
-               pack_units, pack_detail
+               pack_units, pack_detail, uom
         FROM products
         WHERE {where_sql}
         ORDER BY {order_sql}

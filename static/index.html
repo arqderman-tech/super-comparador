@@ -337,7 +337,7 @@
 
 
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5" id="supermarket-tabs-container">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7 gap-2.5" id="supermarket-tabs-container">
 
           <!-- 1. La Gallega (Predeterminado) -->
 
@@ -515,6 +515,36 @@
 
           </button>
 
+
+
+          <!-- 7. Tyna -->
+
+          <button type="button" onclick="selectSupermarket('Tyna')" id="super-tab-tyna"
+
+                  class="super-tab-btn flex items-center justify-between p-3 rounded-xl border-2 transition-all font-semibold text-xs sm:text-sm bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50">
+
+            <div class="flex items-center space-x-2.5 text-left">
+
+              <div class="w-9 h-9 rounded-lg bg-white border border-slate-200/80 shadow-xs flex items-center justify-center p-1 shrink-0 overflow-hidden">
+
+                <img src="./logos/tyna.png" alt="Tyna" class="w-full h-full object-contain">
+
+              </div>
+
+              <div>
+
+                <div class="font-bold leading-tight">Tyna</div>
+
+                <div class="text-[10px] text-slate-500 font-normal hidden sm:block">Distribuidora</div>
+
+              </div>
+
+            </div>
+
+            <span id="count-tyna" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 shrink-0">0</span>
+
+          </button>
+
         </div>
 
       </div>
@@ -658,6 +688,28 @@
               <span class="ml-2 font-semibold text-slate-700">Solo Productos en Oferta</span>
 
             </label>
+
+
+
+            <!-- Filtro por modalidad de venta (solo visible en el catálogo de Tyna) -->
+
+            <div id="tyna-uom-bar" class="hidden items-center space-x-1.5 pl-3 border-l border-slate-200">
+
+              <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Venta:</span>
+
+              <button type="button" data-uom="all" onclick="setTynaUom('all')"
+
+                      class="tyna-uom-btn px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all bg-amber-500 text-white border-amber-500">Todos</button>
+
+              <button type="button" data-uom="unit" onclick="setTynaUom('unit')"
+
+                      class="tyna-uom-btn px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all bg-white text-slate-600 border-slate-200 hover:border-amber-300">Por unidad</button>
+
+              <button type="button" data-uom="bulk" onclick="setTynaUom('bulk')"
+
+                      class="tyna-uom-btn px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all bg-white text-slate-600 border-slate-200 hover:border-amber-300">Por bulto</button>
+
+            </div>
 
           </div>
 
@@ -1019,7 +1071,7 @@
 
                   <div class="inline-flex items-center justify-end gap-1.5">
 
-                    <img src="./logos/tyna.svg" class="h-4 w-auto object-contain max-w-[20px]" alt="">
+                    <img src="./logos/tyna.png" class="h-4 w-auto object-contain max-w-[20px]" alt="">
 
                     <span>Tyna</span>
 
@@ -1773,7 +1825,7 @@
       'lareina': './logos/lareina.svg',
       'jumbo': './logos/jumbo.png',
       'laanonima': './logos/laanonima.svg',
-      'tyna': './logos/tyna.svg'
+      'tyna': './logos/tyna.png'
     };
 
 
@@ -2501,6 +2553,17 @@
           const sort = params.get('sort') || 'relevance';
           const page = parseInt(params.get('page') || '1') || 1;
           const limit = parseInt(params.get('limit') || '30') || 30;
+          const uom = (params.get('uom') || '').toLowerCase();
+
+          // Ocultar productos sin stock (is_available=0) igual que el backend
+          items = items.filter(p => p.is_available !== 0);
+
+          // Filtro por modalidad de venta (solo catálogo nativo de Tyna)
+          if (superSlug === 'tyna' && uom === 'unit') {
+            items = items.filter(p => !p.uom || p.uom === 'UNIDAD');
+          } else if (superSlug === 'tyna' && (uom === 'bulk' || uom === 'bulto')) {
+            items = items.filter(p => p.uom && p.uom !== 'UNIDAD');
+          }
 
           if (q) {
             items = items.filter(p => (p.name || '').toLowerCase().includes(q) || (p.brand || '').toLowerCase().includes(q) || (p.ean || '').includes(q));
@@ -2597,7 +2660,9 @@
 
         limit: 30,
 
-        supermarket: 'La Gallega'
+        supermarket: 'La Gallega',
+
+        uom: 'all'
 
       },
 
@@ -2893,6 +2958,8 @@
 
       state.filters.category = '';
 
+      state.filters.uom = 'all';
+
       const catSelect = document.getElementById('filter-category');
 
       if (catSelect) catSelect.value = '';
@@ -2901,12 +2968,38 @@
 
       updateSupermarketTabsUI();
 
+      updateTynaUomBar();
+
       fetchCategories();
 
       fetchTopDeals();
 
       fetchProducts();
 
+    }
+
+
+
+    // Filtro por modalidad de venta exclusivo del catálogo de Tyna
+    // ('all' = todo, 'unit' = solo unidad, 'bulk' = solo bulto/display/zuncho)
+    function setTynaUom(mode) {
+      state.filters.uom = mode || 'all';
+      state.filters.page = 1;
+      updateTynaUomBar();
+      fetchProducts();
+    }
+
+    function updateTynaUomBar() {
+      const bar = document.getElementById('tyna-uom-bar');
+      if (!bar) return;
+      const isTyna = (state.filters.supermarket || '').toLowerCase() === 'tyna';
+      bar.classList.toggle('hidden', !isTyna);
+      bar.classList.toggle('flex', isTyna);
+      document.querySelectorAll('.tyna-uom-btn').forEach(btn => {
+        const active = btn.getAttribute('data-uom') === (state.filters.uom || 'all');
+        btn.className = 'tyna-uom-btn px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all ' +
+          (active ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-600 border-slate-200 hover:border-amber-300');
+      });
     }
 
 
@@ -2927,7 +3020,9 @@
 
         'Jumbo': { id: 'super-tab-jumbo', activeClass: 'bg-emerald-50 border-emerald-500 text-emerald-800' },
 
-      'La Anónima': { id: 'super-tab-laanonima', activeClass: 'bg-red-50 border-red-500 text-red-800' }
+      'La Anónima': { id: 'super-tab-laanonima', activeClass: 'bg-red-50 border-red-500 text-red-800' },
+
+      'Tyna': { id: 'super-tab-tyna', activeClass: 'bg-amber-50 border-amber-500 text-amber-800' }
 
       };
 
@@ -3264,6 +3359,8 @@
 
       setBadge('count-laanonima', sc['La Anónima']);
 
+      setBadge('count-tyna', sc['Tyna']);
+
         }
 
 
@@ -3466,7 +3563,7 @@
 
     async function fetchProducts() {
 
-      const { query, category, promo, sort, page, limit, supermarket } = state.filters;
+      const { query, category, promo, sort, page, limit, supermarket, uom } = state.filters;
 
       const params = new URLSearchParams({
 
@@ -3482,7 +3579,9 @@
 
         limit: limit,
 
-        supermarket: supermarket || 'La Gallega'
+        supermarket: supermarket || 'La Gallega',
+
+        uom: uom || 'all'
 
       });
 
@@ -3567,6 +3666,22 @@
         // Supermarket Badge
 
         let superBadge = getSupermarketBadge(superm);
+
+
+
+        // UOM badge (venta por unidad / bulto / display / zuncho — catálogo Tyna)
+
+        let uomBadge = '';
+
+        if (p.uom && String(p.uom).toUpperCase() !== 'UNIDAD') {
+
+          const uomKey = String(p.uom).toUpperCase();
+
+          const uomLabel = { 'BULTO': 'Bulto', 'DISPLAY': 'Display', 'ZUNCHO': 'Zuncho', 'CAJA': 'Caja' }[uomKey] || uomKey;
+
+          uomBadge = `<span class="inline-block text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200" title="Venta por ${uomLabel}">${uomLabel}</span>`;
+
+        }
 
 
 
@@ -3670,7 +3785,7 @@
 
                   <span class="inline-block text-[10px] font-semibold text-slate-400 uppercase tracking-wider truncate">${p.category}</span>
 
-                  ${superBadge}
+                  <span class="inline-flex items-center gap-1 shrink-0">${uomBadge}${superBadge}</span>
 
                 </div>
 
@@ -4581,7 +4696,7 @@
 
                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200 shadow-xs">
 
-                  <img src="./logos/tyna.svg" class="w-3.5 h-3.5 object-contain mr-1 inline" alt="">
+                  <img src="./logos/tyna.png" class="w-3.5 h-3.5 object-contain mr-1 inline" alt="">
 
                   Tyna es ${diffPct.toFixed(1)}% más barato
 

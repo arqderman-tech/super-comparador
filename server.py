@@ -114,7 +114,8 @@ def api_products(
     max_price: float = 0.0,
     page: int = 1,
     limit: int = 30,
-    supermarket: str = "La Gallega"
+    supermarket: str = "La Gallega",
+    uom: str = ""
 ):
     offset = (page - 1) * limit
     results = search_products(
@@ -126,7 +127,8 @@ def api_products(
         max_price=max_price,
         limit=limit,
         offset=offset,
-        supermarket=supermarket
+        supermarket=supermarket,
+        uom=uom
     )
     results['page'] = page
     results['total_pages'] = (results['total'] + limit - 1) // limit if results['total'] > 0 else 1
@@ -139,7 +141,7 @@ def api_product_detail(product_id: str, fetch_history: bool = True):
     c.execute("""
     SELECT id, ean, name, category, brand, price_regular, price_promo, 
            is_promo, discount_pct, image_url, url, supermarket, updated_at,
-           pack_units, pack_detail
+           pack_units, pack_detail, uom
     FROM products
     WHERE id = ?
     """, (product_id,))

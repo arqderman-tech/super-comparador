@@ -51,6 +51,11 @@ def import_latest_tyna(csv_path: Optional[str] = None) -> int:
     df = df[df["clean_ean"] != ""]
     df = df[df["precio_actual"].apply(_f) > 0]
 
+    # Catálogo completo de Tyna (todos los UOM, con y sin stock) para la
+    # tabla products: alimenta la pestaña de catálogo, categorías y exports.
+    catalog_df = df.drop_duplicates(subset=["clean_ean"])
+    log.info(f"Productos únicos en catálogo Tyna (todos los UOM): {len(catalog_df):,}")
+
     # FILTRO DE STOCK: solo productos con stock verificado (disponible = 1)
     if "disponible" in df.columns:
         sin_stock = int((df["disponible"].fillna(0).astype(float) <= 0).sum())
@@ -67,10 +72,12 @@ def import_latest_tyna(csv_path: Optional[str] = None) -> int:
     conn.execute("PRAGMA busy_timeout=5000;")
     c = conn.cursor()
 
+    # Solo La Gallega: los productos nativos de Tyna también están en
+    # products y matchearían contra sí mismos por EAN.
     c.execute("""
     SELECT id, ean, name, price_promo
     FROM products
-    WHERE ean != '' AND ean IS NOT NULL
+    WHERE ean != '' AND ean IS NOT NULL AND supermarket = 'La Gallega'
     """)
     lg_map = {}
     for pid, ean_val, p_name, p_promo in c.fetchall():
@@ -221,6 +228,89 @@ def import_latest_tyna(csv_path: Optional[str] = None) -> int:
         """, history_inserts)
         conn.commit()
         log.info(f"Historico de Tyna guardado: {len(history_inserts):,} registros en price_history")
+
+    # ---------------------------------------------------------------
+    # 3) Catálogo nativo de Tyna en products (todos los UOM)
+    # ---------------------------------------------------------------
+    product_inserts = []
+    for _, row in catalog_df.iterrows():
+        clean_e = row["clean_ean"]
+        list_price = _f(row.get("precio_actual"))
+        if list_price <= 0:
+            continue
+        reg_price = _f(row.get("precio_regular"), list_price) or list_price
+
+        has_p = int(_f(row.get("has_promo"), 0))
+        p_units = int(_f(row.get("promo_units"), 1)) or 1
+        p_price = _f(row.get("promo_price"), 0)
+        promo_detail = str(row.get("promo_detail") or "")
+
+        # Descuento directo sobre 1 unidad: el precio promo es el principal.
+        # "Lleva N paga M" u otra promo: se conserva el precio de lista.
+        if has_p and p_units <= 1 and 0 < p_price < list_price:
+            main_price, is_promo = p_price, 1
+        elif has_p:
+            main_price, is_promo = list_price, 1
+        else:
+            main_price, is_promo = list_price, 0
+
+        discount_pct = round(((reg_price - main_price) / reg_price) * 100, 1) \
+            if reg_price > main_price > 0 else 0.0
+        main_price = round(main_price, 2)
+        reg_price = round(reg_price, 2)
+
+        uom_val = str(row.get("uom") or "").strip().upper()
+        pid = str(row.get("product_id") or "").strip()
+        if not pid:
+            pid = f"tyna_{clean_e}_{uom_val or 'X'}"
+        cat_raw = row.get("categoria")
+        cat_full = cat_raw if isinstance(cat_raw, str) else ""
+        category = cat_full.split(",")[0].strip() if cat_full else "Tyna"
+
+        product_inserts.append((
+            pid,
+            clean_e,
+            str(row.get("nombre") or ""),
+            category or "Tyna",
+            None,  # category_id
+            str(row.get("marca") or ""),
+            reg_price,
+            main_price,
+            is_promo,
+            discount_pct,
+            str(row.get("image_url") or ""),
+            str(row.get("link") or ""),
+            SUPERMARKET,
+            p_units if is_promo else 1,
+            promo_detail if is_promo else "",
+            1 if _f(row.get("disponible"), 0) > 0 else 0,
+            uom_val,
+        ))
+
+    # Migración defensiva: la columna uom la crea db.init_db(), pero el
+    # scraper puede correr standalone sobre una base antigua.
+    try:
+        c.execute("ALTER TABLE products ADD COLUMN uom TEXT DEFAULT ''")
+    except sqlite3.OperationalError:
+        pass
+
+    c.execute("DELETE FROM products WHERE supermarket = ?", (SUPERMARKET,))
+    deleted_prods = c.rowcount
+    if deleted_prods > 0:
+        log.info(f"Eliminados {deleted_prods} productos previos de Tyna en products.")
+
+    for i in range(0, len(product_inserts), 500):
+        c.executemany("""
+        INSERT INTO products (
+            id, ean, name, category, category_id, brand,
+            price_regular, price_promo, is_promo, discount_pct,
+            image_url, url, supermarket, pack_units, pack_detail,
+            is_available, uom, updated_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        """, product_inserts[i:i + 500])
+    conn.commit()
+    log.info(f"Catálogo Tyna guardado en products: {len(product_inserts):,} productos")
 
     conn.close()
 
