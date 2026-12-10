@@ -1,0 +1,148 @@
+name: La Anonima Weekly Scrape (Raspberry Pi)
+
+on:
+  schedule:
+    # Una vez por semana: domingos a las 12:00 UTC (09:00 hora argentina).
+    # La Anonima bloquea IPs de datacenter; solo pasan IPs residenciales/moviles,
+    # asi que se corre espaciado para no quemar la IP hogareña de la Pi.
+    - cron: '0 12 * * 0'
+  workflow_dispatch: # Permite ejecutarlo manualmente con un clic desde la web de GitHub
+
+permissions:
+  contents: write
+
+concurrency:
+  group: "laanonima-weekly"
+  cancel-in-progress: false
+
+jobs:
+  scrape-laanonima-pi:
+    name: 🛒 Relevar La Anónima (Raspberry Pi Rosario)
+    runs-on: [self-hosted, Linux]
+    timeout-minutes: 25
+    continue-on-error: true # Si la Pi está apagada o sin internet, no pasa nada
+
+    steps:
+      - name: 📥 Clonar repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: 📦 Instalar dependencias para La Anónima
+        run: |
+          python3 -m pip install --upgrade pip --break-system-packages 2>/dev/null || python3 -m pip install --upgrade pip || true
+          python3 -m pip install requests beautifulsoup4 curl_cffi --break-system-packages 2>/dev/null || python3 -m pip install requests beautifulsoup4 curl_cffi || true
+
+      - name: 🧩 Ensamblar base de datos SQLite
+        run: |
+          python3 db_split.py ensure
+
+      - name: 🌐 Asegurar Cloudflare WARP (instalar + conectar con IP no bloqueada)
+        id: warp
+        env:
+          # Si definís la variable de repositorio LAANONIMA_PROXY, tiene prioridad y se saltea la rotación.
+          REPO_PROXY: ${{ vars.LAANONIMA_PROXY }}
+        run: |
+          # 1) Instalar Cloudflare WARP la primera vez (idempotente).
+          if ! command -v warp-cli >/dev/null 2>&1; then
+            echo "Cloudflare WARP no está instalado; instalando..."
+            CODENAME="$(. /etc/os-release 2>/dev/null; echo "${VERSION_CODENAME:-bookworm}")"
+            ARCH="$(dpkg --print-architecture)"
+            command -v gpg >/dev/null 2>&1 || sudo -n apt-get install -y -qq gnupg || true
+            if curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg \
+                 | sudo -n gpg --yes --dearmor -o /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg \
+               && echo "deb [arch=$ARCH signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $CODENAME main" \
+                 | sudo -n tee /etc/apt/sources.list.d/cloudflare-client.list >/dev/null \
+               && sudo -n apt-get update -qq \
+               && sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq cloudflare-warp; then
+              echo "WARP instalado correctamente."
+            else
+              echo "::warning title=No se pudo instalar WARP::Fallo la instalación de cloudflare-warp; La Anónima saldrá por IP directa (HTTP 403)."
+            fi
+          fi
+
+          # Si hay un proxy provisto por variable de repositorio, se usa tal cual (sin rotación).
+          if [ -n "$REPO_PROXY" ]; then
+            echo "✅ La Anónima saldrá por proxy configurado (variable LAANONIMA_PROXY): $REPO_PROXY"
+            echo "proxy=$REPO_PROXY" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          proxy=""
+          if command -v warp-cli >/dev/null 2>&1; then
+            # 2) Registrar + modo proxy (idempotente, tolerante a fallos).
+            sudo -n warp-cli --accept-tos registration new 2>/dev/null \
+              || sudo -n warp-cli --accept-tos register 2>/dev/null || true
+            sudo -n warp-cli --accept-tos mode proxy 2>/dev/null || true
+
+            # 3) Conectar y verificar contra La Anónima. El WAF de CloudFront bloquea (~50%)
+            #    algunas IPs de salida de WARP con HTTP 403, así que se rota la IP
+            #    (disconnect/connect) hasta conseguir una que devuelva HTTP 200 antes de scrapear.
+            UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            for attempt in 1 2 3 4 5 6 7 8; do
+              sudo -n warp-cli --accept-tos connect 2>/dev/null || true
+              sleep 6
+              state=$(curl -s --max-time 10 -x http://127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace | grep '^warp=' | cut -d= -f2)
+              if [ "$state" != "on" ]; then
+                echo "Intento $attempt: proxy WARP no operativo (warp=${state:-desconocido}); rotando..."
+                sudo -n warp-cli --accept-tos disconnect 2>/dev/null || true
+                sleep 2
+                continue
+              fi
+              code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 -x http://127.0.0.1:40000 -A "$UA" "https://www.laanonima.com.ar/")
+              ip=$(curl -s --max-time 10 -x http://127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace | grep '^ip=' | cut -d= -f2)
+              echo "Intento $attempt: WARP ip=$ip → La Anónima HTTP $code"
+              if [ "$code" = "200" ]; then
+                proxy="http://127.0.0.1:40000"
+                echo "✅ IP de WARP aceptada por el WAF (HTTP 200)."
+                break
+              fi
+              # IP bloqueada por el WAF: rotar antes de reintentar.
+              sudo -n warp-cli --accept-tos disconnect 2>/dev/null || true
+              sleep 2
+            done
+          fi
+
+          if [ -n "$proxy" ]; then
+            echo "✅ La Anónima saldrá por proxy WARP: $proxy"
+          else
+            echo "::warning title=WARP bloqueado::Ninguna IP de WARP devolvió HTTP 200 tras varios intentos; se saldrá por la IP directa (riesgo de HTTP 403)."
+          fi
+          echo "proxy=$proxy" >> "$GITHUB_OUTPUT"
+
+      - name: 🛒 Ejecutar Scraper de La Anónima (IP Residencial)
+        id: laanonima_scraper
+        env:
+          LAANONIMA_PROXY: ${{ steps.warp.outputs.proxy }}
+        run: |
+          python3 scraper_laanonima.py
+
+      - name: 🧩 Particionar base completa para GitHub (<100MB por bloque)
+        if: steps.laanonima_scraper.outcome == 'success'
+        run: |
+          python3 db_split.py split
+
+      - name: 💾 Guardar y sincronizar avance de La Anónima
+        if: steps.laanonima_scraper.outcome == 'success'
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add database.db.part*
+          if git diff --staged --quiet; then
+            echo "::warning title=La Anónima sin cambios::No hubo cambios para commitear (catalogo identico al previo o sin datos nuevos)."
+          else
+            git commit -m "chore(auto): actualización semanal La Anónima desde Raspberry Pi [skip ci]"
+            # Si main avanzó durante la corrida, el push simple se rechaza. Rebase + reintentos.
+            ok=0
+            for attempt in 1 2 3; do
+              if git pull --rebase --autostash --no-edit origin main && git push; then
+                ok=1; break
+              fi
+              git rebase --abort 2>/dev/null || true
+              sleep $((attempt * 5))
+            done
+            if [ "$ok" -ne 1 ]; then
+              echo "::error title=No se pudo subir La Anónima::main cambió durante la corrida y el push fue rechazado; se reintentará en la próxima ejecución."
+              exit 1
+            fi
+          fi
