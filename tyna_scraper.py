@@ -8,6 +8,7 @@ Descarga el catálogo completo (~9.500 productos) y guarda un CSV en
 output_tyna/. Al finalizar importa los precios a la base de datos
 vía import_tyna.import_latest_tyna().
 """
+import re
 import time
 import logging
 from datetime import datetime
@@ -140,6 +141,53 @@ def compute_promo(product):
     return None, 1, 1, f"Promoción activa tipo '{tipo or 'desconocido'}' en Tyna"
 
 
+def extract_pack_qty(nombre, uom):
+    """
+    Unidades por pack de venta (bulto/display/zuncho/caja) parseadas del
+    nombre del producto. Devuelve 1 cuando no se puede determinar con
+    confianza (mejor no mostrar precio unitario que mostrarlo mal).
+
+    Patrones observados en Tyna:
+      BULTO/ZUNCHO: "6*2000 cc", "10*38 gr", "50*20 gr", "*2 unid"
+      DISPLAY:      "15 15*40 gr", "12 1*80 gr", "1*50 un."
+    """
+    if not nombre:
+        return 1
+    u = (uom or "").upper()
+    if u == "UNIDAD":
+        return 1
+    name = str(nombre)
+
+    if u == "DISPLAY":
+        # "15 15*40 gr" / "12 1*80 gr" / "7 1*15 gr": el primer número es la
+        # cantidad de unidades del display.
+        m = re.search(r"(?:^|\s)(\d+)\s+\d+\s*[*x×]", name)
+        if m:
+            n = int(m.group(1))
+            if 1 < n <= 500:
+                return n
+        # "1*50 un." / "1*25 unid.": un display de N unidades sueltas.
+        m = re.search(r"(?<![\d.])1\s*[*x×]\s*(\d+)\s*un", name, re.I)
+        if m:
+            n = int(m.group(1))
+            if 1 < n <= 500:
+                return n
+
+    # "6*2000 cc", "10*38 gr", "50*20 gr": N*contenido -> N unidades.
+    m = re.search(r"(?<![\d.])(\d+)\s*[*x×]\s*[\d.,]+\s*(?:gr|cc|kg|g|l|lt|lts|ml|un)\b", name, re.I)
+    if m:
+        n = int(m.group(1))
+        if 1 < n <= 500:
+            return n
+    # "*2 unid" (sin N*contenido explícito)
+    m = re.search(r"[*x×]\s*(\d+)\s*un", name, re.I)
+    if m:
+        n = int(m.group(1))
+        if 1 < n <= 500:
+            return n
+    return 1
+
+
 def producto_a_fila(p):
     """Convierte un producto de la API al esquema de columnas del CSV."""
     price = float(p.get("price") or 0)
@@ -196,6 +244,7 @@ def producto_a_fila(p):
         "promo_detail": promo_detail,
         "disponible": 1 if stock > 0 else 0,
         "stock": stock,
+        "pack_qty": extract_pack_qty(nombre, uom),
         "link": link,
         "cat_principal": "Tyna",
     }

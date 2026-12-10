@@ -110,7 +110,8 @@ def init_db():
         ("pack_units", "INTEGER DEFAULT 1"),
         ("pack_detail", "TEXT"),
         ("is_available", "INTEGER DEFAULT 1"),
-        ("uom", "TEXT DEFAULT ''")
+        ("uom", "TEXT DEFAULT ''"),
+        ("pack_qty", "INTEGER DEFAULT 1")
     ]
     for col_name, col_type in prod_cols:
         if col_name not in existing_cols:
@@ -495,7 +496,7 @@ def search_products(query: str = "", category: str = "", promo_only: bool = Fals
         fetch_sql = f"""
         SELECT id, ean, name, category, brand, price_regular, price_promo, 
                is_promo, discount_pct, image_url, url, supermarket, updated_at,
-               pack_units, pack_detail, uom
+               pack_units, pack_detail, uom, pack_qty
         FROM products
         WHERE {where_sql}
         ORDER BY {order_sql}

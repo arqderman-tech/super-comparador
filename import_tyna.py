@@ -225,6 +225,15 @@ def import_latest_tyna(csv_path: Optional[str] = None) -> int:
     # Almacenar histórico de precios de Tyna (todos los EANs scrapeados)
     from datetime import datetime
     today_int = int(datetime.now().strftime("%Y%m%d"))
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS price_history (
+        ean TEXT,
+        fecha INTEGER,
+        precio REAL,
+        supermarket_id INTEGER DEFAULT 0,
+        PRIMARY KEY (ean, fecha, supermarket_id)
+    )
+    """)
     from db import SUPERMARKET_CODES
     tyna_code = SUPERMARKET_CODES.get(SUPERMARKET, 6)
     history_inserts = [(ean_h, today_int, price_h, tyna_code)
@@ -274,6 +283,12 @@ def import_latest_tyna(csv_path: Optional[str] = None) -> int:
         cat_full = _s(row.get("categoria"))
         category = cat_full.split(",")[0].strip() if cat_full else "Tyna"
 
+        pack_qty_val = int(_f(row.get("pack_qty"), 1) or 1)
+        if pack_qty_val < 1 or pack_qty_val > 500:
+            pack_qty_val = 1
+        pack_detail_val = promo_detail if is_promo else (
+            f"{uom_val.title()} x{pack_qty_val}" if uom_val != "UNIDAD" and pack_qty_val > 1 else "")
+
         product_inserts.append((
             pid,
             clean_e,
@@ -289,17 +304,22 @@ def import_latest_tyna(csv_path: Optional[str] = None) -> int:
             _s(row.get("link")),
             SUPERMARKET,
             p_units if is_promo else 1,
-            promo_detail if is_promo else "",
+            pack_detail_val,
             1 if _f(row.get("disponible"), 0) > 0 else 0,
             uom_val,
+            pack_qty_val,
         ))
 
-    # Migración defensiva: la columna uom la crea db.init_db(), pero el
-    # scraper puede correr standalone sobre una base antigua.
-    try:
-        c.execute("ALTER TABLE products ADD COLUMN uom TEXT DEFAULT ''")
-    except sqlite3.OperationalError:
-        pass
+    # Migración defensiva: las columnas uom/pack_qty las crea db.init_db(),
+    # pero el scraper puede correr standalone sobre una base antigua.
+    for ddl in (
+        "ALTER TABLE products ADD COLUMN uom TEXT DEFAULT ''",
+        "ALTER TABLE products ADD COLUMN pack_qty INTEGER DEFAULT 1",
+    ):
+        try:
+            c.execute(ddl)
+        except sqlite3.OperationalError:
+            pass
 
     c.execute("DELETE FROM products WHERE supermarket = ?", (SUPERMARKET,))
     deleted_prods = c.rowcount
@@ -312,9 +332,9 @@ def import_latest_tyna(csv_path: Optional[str] = None) -> int:
             id, ean, name, category, category_id, brand,
             price_regular, price_promo, is_promo, discount_pct,
             image_url, url, supermarket, pack_units, pack_detail,
-            is_available, uom, updated_at
+            is_available, uom, pack_qty, updated_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
         """, product_inserts[i:i + 500])
     conn.commit()
     log.info(f"Catálogo Tyna guardado en products: {len(product_inserts):,} productos")

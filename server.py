@@ -141,7 +141,7 @@ def api_product_detail(product_id: str, fetch_history: bool = True):
     c.execute("""
     SELECT id, ean, name, category, brand, price_regular, price_promo, 
            is_promo, discount_pct, image_url, url, supermarket, updated_at,
-           pack_units, pack_detail, uom
+           pack_units, pack_detail, uom, pack_qty
     FROM products
     WHERE id = ?
     """, (product_id,))

@@ -95,7 +95,7 @@ def run_export():
     c.execute("""
         SELECT id, ean, name, category, category_id, brand, price_regular, 
                price_promo, is_promo, discount_pct, image_url, url, supermarket,
-               is_available, uom
+               is_available, uom, pack_qty
         FROM products
     """)
     rows = c.fetchall()

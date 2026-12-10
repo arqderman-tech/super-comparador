@@ -3817,6 +3817,12 @@
 
                   ` : ''}
 
+                  ${(parseInt(p.pack_qty) || 1) > 1 ? `
+
+                    <div class="text-[10px] font-semibold text-slate-500" title="Precio por unidad dentro del pack">c/u ${formatCurrency((p.price_promo || 0) / parseInt(p.pack_qty))}</div>
+
+                  ` : ''}
+
                 </div>
 
                 ${p.ean ? `
