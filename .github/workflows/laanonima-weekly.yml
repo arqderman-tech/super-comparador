@@ -127,6 +127,12 @@ jobs:
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          # Memoria baja en la Pi: empaquetar el repo entero (~3 GB) en el push
+          # mata pack-objects (signal 9 / OOM). Con ventana chica y un solo hilo
+          # el push de las parts (~45 MB c/u) entra en RAM.
+          git config pack.windowMemory 16m
+          git config pack.packSizeLimit 64m
+          git config pack.threads 1
           git add database.db.part*
           if git diff --staged --quiet; then
             echo "::warning title=La Anónima sin cambios::No hubo cambios para commitear (catalogo identico al previo o sin datos nuevos)."
