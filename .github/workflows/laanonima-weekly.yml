@@ -146,3 +146,19 @@ jobs:
               exit 1
             fi
           fi
+
+      # Limpieza del .git al cierre: el repo pesa ~3 GB (parts de ~45 MB) y cada
+      # corrida dejaba un pack sin purgar en el runner de la Pi (el _work llegó
+      # a 14 GB). Borrar .git al final evita la acumulación; el próximo checkout
+      # lo recrea desde cero. Guard por GITHUB_WORKSPACE para no borrar fuera.
+      - name: 🧹 Limpiar .git del workspace (evitar acumulación de packs)
+        if: always()
+        run: |
+          SAFE="${GITHUB_WORKSPACE:-}"
+          if [ -n "$SAFE" ] && [ -d "$SAFE/.git" ] && [ "$SAFE" != "/" ]; then
+            echo "Borrando $SAFE/.git para evitar acumulación de packs entre corridas..."
+            rm -rf -- "$SAFE/.git"
+            echo "✅ .git eliminado; el próximo checkout lo recrea."
+          else
+            echo "::warning title=Limpieza omitida::GITHUB_WORKSPACE inválido o sin .git ($SAFE); no se borra nada."
+          fi
